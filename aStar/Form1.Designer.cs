@@ -33,9 +33,10 @@ namespace aStar
             // 
             // AStarPathfinding
             // 
-            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1000, 1000);
+            ClientSize = new Size(1182, 1153);
+            Margin = new Padding(3, 4, 3, 4);
             Name = "AStarPathfinding";
             Text = "A* Pathfinding";
             Activated += AStarPathfinding_Activated;
@@ -43,6 +44,7 @@ namespace aStar
             Click += AStarPathfinding_Click;
             Paint += AStarPathfinding_Paint;
             KeyPress += AStarPathfinding_KeyPress;
+            Resize += AStarPathfinding_Resize;
             ResumeLayout(false);
         }
 

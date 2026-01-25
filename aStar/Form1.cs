@@ -21,7 +21,7 @@ namespace aStar {
 
         public void ResetGrid() {
             if (openMap != null) openMap.Clear();
-            if (closedMap != null)closedMap.Clear();
+            if (closedMap != null) closedMap.Clear();
             for (int i = 0; i < arrayLen; i++) {
                 for (int j = 0; j < arrayLen; j++) {
                     grid[i, j].type = CellType.Empty;
@@ -36,7 +36,7 @@ namespace aStar {
             endX = startX;
             endY = startY;
 
-            while (endX == startX) { 
+            while (endX == startX) {
                 endX = rand.Next(arrayLen - 1);
             }
 
@@ -68,9 +68,10 @@ namespace aStar {
 
         public (int gCost, int hCost) CalculateDistanceValues(int x, int y) {
             int outGCost, outHCost;
+            int multiplicative = (x == 0 || y == 0 ? 10 : 12);
             outGCost = (int)Math.Sqrt(AbsoluteSquare(startCoords.x, x) + AbsoluteSquare(startCoords.y, y));
             outHCost = (int)Math.Sqrt(AbsoluteSquare(endCoords.x, x) + AbsoluteSquare(endCoords.y, y));
-            return (outGCost, outHCost);
+            return (outGCost * multiplicative, outHCost * multiplicative);
         }
 
         public void ExploreCell() {
@@ -79,17 +80,14 @@ namespace aStar {
             Coordinate nextCell = new Coordinate(selectedCoords.x, selectedCoords.y);
             for (int i = -1; i < 2; i++) {
                 for (int j = -1; j < 2; j++) {
-                    if (i == 0 && j == 0 ||  
+                    if (i == 0 && j == 0 ||
                         selectedCoords.x + i > grid.GetLength(0) ||
                         selectedCoords.y + j > grid.GetLength(1) ||
-                        selectedCoords.x + i < 0 ||  
+                        selectedCoords.x + i < 0 ||
                         selectedCoords.y + j < 0 ||
                         grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Block ||
                         grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Visited ||
-                        grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Start ) continue;
-
-                    // possibly do some reworking in here to make things work properly
-
+                        grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Start) continue;
 
                     if (grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Target) {
                         Console.WriteLine("At destination");
@@ -114,14 +112,13 @@ namespace aStar {
                     grid[selectedCoords.x + i, selectedCoords.y + j].type = CellType.Visited;
                 }
             }
-            selectedCoords.x = nextCell.x; 
+            selectedCoords.x = nextCell.x;
             selectedCoords.y = nextCell.y;
             grid[selectedCoords.x, selectedCoords.y].fillColourIndex = 4;
             Refresh();
         }
 
-        public AStarPathfinding()
-        {
+        public AStarPathfinding() {
             InitializeComponent();
         }
 
@@ -132,8 +129,8 @@ namespace aStar {
             // build the grid logically
             for (int i = 0; i < arrayLen; i++) {
                 for (int j = 0; j < arrayLen; j++) {
-                    cellCoords.x = i*gridResolution;
-                    cellCoords.y = j*gridResolution;
+                    cellCoords.x = i * gridResolution;
+                    cellCoords.y = j * gridResolution;
                     Cell c = new Cell(cellCoords, prevCellCoords, 0, 0);
                     grid[i, j] = c;
                 }
@@ -142,13 +139,14 @@ namespace aStar {
             ResetGrid();
         }
 
-        private void AStarPathfinding_Activated(object sender, EventArgs e) { }
+        private void AStarPathfinding_Activated(object sender, EventArgs e) {
+            Size = new Size(1020, 1050);
+        }
 
         private void AStarPathfinding_Paint(object sender, PaintEventArgs e) {
             Graphics g = e.Graphics;
 
-            if (gridIsConstructed) { 
-                // draw the grid
+            if (gridIsConstructed) {
                 for (int i = 0; i < arrayLen; i++) {
                     for (int j = 0; j < arrayLen; j++) {
                         Rectangle rect = new Rectangle();
@@ -159,8 +157,8 @@ namespace aStar {
                         rect.Height = gridResolution;
 
                         b.Color = colourArray[grid[i, j].fillColourIndex];
-                        g.FillRectangle(b, rect); 
-                        g.DrawRectangle(blackPen, grid[i, j].index.x, grid[i,j].index.y, gridResolution, gridResolution);
+                        g.FillRectangle(b, rect);
+                        g.DrawRectangle(blackPen, grid[i, j].index.x, grid[i, j].index.y, gridResolution, gridResolution);
                     }
                 }
             }
@@ -174,8 +172,8 @@ namespace aStar {
             int mpY = (int)Math.Floor(ptCursor.Y / (float)gridResolution);
 
             Coordinate mousePos = new Coordinate(mpX, mpY);
-            if (grid[mpX, mpY].type == CellType.Empty && canEditGrid) { 
-                grid[mpX, mpY].fillColourIndex = grid[mpX, mpY].fillColourIndex == 0 ? 1 : 0; 
+            if (grid[mpX, mpY].type == CellType.Empty && canEditGrid) {
+                grid[mpX, mpY].fillColourIndex = grid[mpX, mpY].fillColourIndex == 0 ? 1 : 0;
                 Refresh();
             }
         }
@@ -195,7 +193,7 @@ namespace aStar {
                     ExploreCell();
                     break;
                 case 'n':
-                    ExploreCell();
+                    if (!canEditGrid) { ExploreCell(); }
                     break;
                 case 'r':
                     gridIsConstructed = false;
@@ -204,6 +202,10 @@ namespace aStar {
                 default:
                     break;
             }
+        }
+
+        private void AStarPathfinding_Resize(object sender, EventArgs e) {
+            Size = new Size(1020, 1050);
         }
     }
 
@@ -230,8 +232,7 @@ namespace aStar {
 
     public class Cell {
         public Coordinate index, parentIndex;
-        public int hCost, gCost;
-        public int fillColourIndex;
+        public int hCost, gCost, fillColourIndex;
         public CellType type = CellType.Empty;
 
         public Cell(Coordinate inIndex, Coordinate inParentIndex, int inHCost, int inGCost) {
