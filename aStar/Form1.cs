@@ -131,8 +131,8 @@ namespace aStar {
             for (int i = -1; i <= 1; i++) {
                 for (int j = -1; j <= 1; j++) {
                     if (i == 0 && j == 0 ||
-                        c.x + i > grid.GetLength(0) ||
-                        c.y + j > grid.GetLength(1) ||
+                        c.x + i > grid.GetLength(0) - 1 ||
+                        c.y + j > grid.GetLength(1) - 1 ||
                         c.x + i < 0 ||
                         c.y + j < 0 ||
                         grid[c.x + i, c.y + j].type == CellType.Block ) {
