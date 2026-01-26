@@ -3,16 +3,11 @@ namespace aStar {
     {
         const int screenResolution = 1000;
         const int gridResolution = 50;
-        const int arrayLen = screenResolution / gridResolution;
+        const int arrayLen = screenResolution / gridResolution; // should be 20
         Pen blackPen = new Pen(Color.FromArgb(0, 0, 0));
-        Pen redPen = new Pen(Color.FromArgb(255, 0, 0));
-        Pen greenPen = new Pen(Color.FromArgb(0, 255, 0));
-        Pen bluePen = new Pen(Color.FromArgb(0, 0, 255));
         Color[] colourArray = { Color.White, Color.Black, Color.Blue, Color.Green, Color.Violet, Color.Aquamarine };
 
-        Coordinate startCoords, endCoords, selectedCoords;
-        List<Coordinate> openMap = new List<Coordinate>();
-        List<Coordinate> closedMap = new List<Coordinate>();
+        Coordinate startCoords, endCoords;
 
         bool gridIsConstructed = false;
         bool canEditGrid = true;
@@ -20,102 +15,138 @@ namespace aStar {
         Cell[,] grid = new Cell[arrayLen, arrayLen];
 
         public void ResetGrid() {
-            if (openMap != null) openMap.Clear();
-            if (closedMap != null) closedMap.Clear();
-            for (int i = 0; i < arrayLen; i++) {
-                for (int j = 0; j < arrayLen; j++) {
-                    grid[i, j].type = CellType.Empty;
-                    grid[i, j].fillColourIndex = 0;
-                }
+            foreach (Cell c in grid) {
+                c.type = CellType.Empty;
+                c.fillColourIndex = 0;
             }
 
             Random rand = new Random();
-            int startX, startY, endX, endY;
-            startX = rand.Next(arrayLen - 1);
-            startY = rand.Next(arrayLen - 1);
-            endX = startX;
-            endY = startY;
+            Coordinate s, e;
+            s.x = rand.Next(arrayLen - 1);
+            s.y = rand.Next(arrayLen - 1);
+            e.x = s.x;
+            e.y = s.y;
 
-            while (endX == startX) {
-                endX = rand.Next(arrayLen - 1);
+            while (e.Equals(s)) {
+                e.x = rand.Next(arrayLen - 1); 
+                e.y = rand.Next(arrayLen - 1);
             }
 
-            grid[startX, startY].fillColourIndex = 2;
-            grid[startX, startY].type = CellType.Start;
-            startCoords.x = startX;
-            startCoords.y = startY;
-            selectedCoords.x = startX;
-            selectedCoords.y = startY;
-            openMap.Add(startCoords);
+            grid[s.x, s.y].fillColourIndex = 2;
+            grid[s.x, s.y].type = CellType.Start;
+            startCoords.Set(s.x, s.y);
 
-            while (endY == startY) {
-                endY = rand.Next(arrayLen - 1);
-            }
-
-            grid[endX, endY].fillColourIndex = 3;
-            grid[endX, endY].type = CellType.Target;
-            endCoords.x = endX;
-            endCoords.y = endY;
+            grid[e.x, e.y].fillColourIndex = 3;
+            grid[e.x, e.y].type = CellType.Target;
+            endCoords.Set(e.x, e.y);
 
             gridIsConstructed = true;
             canEditGrid = true;
             Refresh();
         }
 
-        public int AbsoluteSquare(int a, int b) {
-            return Math.Abs(a - b) * Math.Abs(a - b);
+        public int GetDistance(Coordinate a, Coordinate b) {
+            int dstX = Math.Abs(a.x - b.x);
+            int dstY = Math.Abs(a.y - b.y);
+
+            if (dstX > dstY) { return 14 * dstY + 10 * (dstX - dstY); }
+            return 14*dstX + 10 * (dstY - dstX);
         }
 
-        public (int gCost, int hCost) CalculateDistanceValues(int x, int y) {
-            int outGCost, outHCost;
-            int multiplicative = (x == 0 || y == 0 ? 10 : 12);
-            outGCost = (int)Math.Sqrt(AbsoluteSquare(startCoords.x, x) + AbsoluteSquare(startCoords.y, y));
-            outHCost = (int)Math.Sqrt(AbsoluteSquare(endCoords.x, x) + AbsoluteSquare(endCoords.y, y));
-            return (outGCost * multiplicative, outHCost * multiplicative);
+        public void ReconstructPath() {
+            Console.WriteLine("reconstructing path");
+            List<Cell> path = new List<Cell>();
+            Cell c = grid[endCoords.x, endCoords.y];
+
+            while (c != grid[startCoords.x, startCoords.y]) {
+                path.Add(c);
+                c.fillColourIndex = 4;
+                c = grid[c.parentIndex.x, c.parentIndex.y];
+            }
+            path.Add(grid[startCoords.x, startCoords.y]);
+            path.Reverse();
+            Refresh();
         }
 
-        public void ExploreCell() {
-            Console.WriteLine($"Exploring Cell {selectedCoords.x}, {selectedCoords.y}");
-            int lowestFcost = 10000000;
-            Coordinate nextCell = new Coordinate(selectedCoords.x, selectedCoords.y);
-            for (int i = -1; i < 2; i++) {
-                for (int j = -1; j < 2; j++) {
+        public void FindPath() {
+            List<Cell> openSet = new List<Cell>();
+            HashSet<Cell> closedSet = new HashSet<Cell>();
+            openSet.Add(grid[startCoords.x, startCoords.y]); // add the start cell to the open set
+
+            while (openSet.Count > 0) {
+                Cell c = openSet[0];
+                for (int i = 1; i < openSet.Count; i++) {
+                    if (openSet[i].FCost() < c.FCost() || openSet[i].FCost() == c.FCost()) {
+                        if (openSet[i].hCost < c.hCost) {
+                            Console.WriteLine($"open set[{i}] fcost = {openSet[i].FCost()}");
+                            Console.WriteLine($"c fcost = {c.FCost()}");
+                            c = openSet[i];
+                        }
+                    }
+                }
+
+                openSet.Remove(c);
+                closedSet.Add(c);
+
+                Console.WriteLine($"Removed cell {c.index.ToString()} from openset and added it to closed set");
+
+                if (c.index.Equals(endCoords)) {
+                    ReconstructPath();
+                    return;
+                }
+
+                List<Cell> surroundingCells = ExploreCell(c.index);
+
+                if (surroundingCells.Count == 0) {
+                    Console.WriteLine("No possible explorable cells");
+                    canEditGrid = true;
+                    return;
+                }
+
+                foreach (Cell n in surroundingCells) {
+                    if (closedSet.Contains(n)) {
+                        Console.WriteLine("Cell already in closed set");
+                        continue;
+                    }
+
+                    int newMovementCostToN = c.gCost + GetDistance(c.index, n.index);
+                    if (newMovementCostToN < n.gCost || !openSet.Contains(n)) {
+                        n.gCost = newMovementCostToN;
+                        n.hCost = GetDistance(n.index, endCoords);
+                        n.parentIndex = c.index;
+
+                        if (!openSet.Contains(n)) {
+                            openSet.Add(n);
+                        }
+                    }
+                }
+                Refresh();
+            }
+        }
+
+        public List<Cell> ExploreCell(Coordinate c) { 
+            Console.WriteLine($"exploring cell {c.ToString()}");
+            List<Cell> neighbours = new List<Cell>();
+
+            for (int i = -1; i <= 1; i++) {
+                for (int j = -1; j <= 1; j++) {
                     if (i == 0 && j == 0 ||
-                        selectedCoords.x + i > grid.GetLength(0) ||
-                        selectedCoords.y + j > grid.GetLength(1) ||
-                        selectedCoords.x + i < 0 ||
-                        selectedCoords.y + j < 0 ||
-                        grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Block ||
-                        grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Visited ||
-                        grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Start) continue;
-
-                    if (grid[selectedCoords.x + i, selectedCoords.y + j].type == CellType.Target) {
-                        Console.WriteLine("At destination");
-                        return;
+                        c.x + i > grid.GetLength(0) ||
+                        c.y + j > grid.GetLength(1) ||
+                        c.x + i < 0 ||
+                        c.y + j < 0 ||
+                        grid[c.x + i, c.y + j].type == CellType.Block ) {
+                        Console.WriteLine($"Cell inaccessible at {c.x + i}, {c.y + j}");
+                        continue; 
                     }
 
-                    (int gCost, int hCost) = CalculateDistanceValues(selectedCoords.x + i, selectedCoords.y + j);
-
-                    grid[selectedCoords.x + i, selectedCoords.y + j].gCost = gCost;
-                    grid[selectedCoords.x + i, selectedCoords.y + j].hCost = hCost;
-                    grid[selectedCoords.x + i, selectedCoords.y + j].parentIndex = selectedCoords;
-
-                    if (gCost + hCost < lowestFcost) {
-                        lowestFcost = gCost + hCost;
-                        nextCell.x = selectedCoords.x + i;
-                        nextCell.y = selectedCoords.y + j;
-                    }
-
-                    Console.WriteLine($"gCost: {gCost}\n hCost: {hCost}\n fCost: {gCost + hCost}");
-
-                    grid[selectedCoords.x + i, selectedCoords.y + j].fillColourIndex = 5;
-                    grid[selectedCoords.x + i, selectedCoords.y + j].type = CellType.Visited;
+                    // as long as a neighbour is inside the grid and not the cell that was passed in, it is added to the list
+                    neighbours.Add(grid[c.x + i, c.y + j]);
                 }
             }
-            selectedCoords.x = nextCell.x;
-            selectedCoords.y = nextCell.y;
-            grid[selectedCoords.x, selectedCoords.y].fillColourIndex = 4;
-            Refresh();
+
+            Console.WriteLine($"Neighbours list is of length: {neighbours.Count}");
+            return neighbours;
         }
 
         public AStarPathfinding() {
@@ -124,19 +155,20 @@ namespace aStar {
 
         private void AStarPathfinding_Load(object sender, EventArgs e) {
             Coordinate cellCoords = new Coordinate(0, 0);
-            Coordinate prevCellCoords = new Coordinate(0, 0);
 
-            // build the grid logically
             for (int i = 0; i < arrayLen; i++) {
                 for (int j = 0; j < arrayLen; j++) {
-                    cellCoords.x = i * gridResolution;
-                    cellCoords.y = j * gridResolution;
-                    Cell c = new Cell(cellCoords, prevCellCoords, 0, 0);
+                    cellCoords.Set(i, j);
+                    Cell c = new Cell(cellCoords, 0, 0);
                     grid[i, j] = c;
                 }
             }
 
             ResetGrid();
+        }
+
+        private void AStarPathfinding_Resize(object sender, EventArgs e) {
+            Size = new Size(1020, 1050);
         }
 
         private void AStarPathfinding_Activated(object sender, EventArgs e) {
@@ -145,20 +177,20 @@ namespace aStar {
 
         private void AStarPathfinding_Paint(object sender, PaintEventArgs e) {
             Graphics g = e.Graphics;
+            Rectangle rect = new Rectangle();
+            SolidBrush b = new SolidBrush(Color.White);
 
             if (gridIsConstructed) {
                 for (int i = 0; i < arrayLen; i++) {
                     for (int j = 0; j < arrayLen; j++) {
-                        Rectangle rect = new Rectangle();
-                        SolidBrush b = new SolidBrush(Color.White);
-                        rect.X = grid[i, j].index.x;
-                        rect.Y = grid[i, j].index.y;
+                        rect.X = (i * gridResolution);
+                        rect.Y = (j * gridResolution);
                         rect.Width = gridResolution;
                         rect.Height = gridResolution;
 
                         b.Color = colourArray[grid[i, j].fillColourIndex];
                         g.FillRectangle(b, rect);
-                        g.DrawRectangle(blackPen, grid[i, j].index.x, grid[i, j].index.y, gridResolution, gridResolution);
+                        g.DrawRectangle(blackPen, rect);
                     }
                 }
             }
@@ -190,10 +222,9 @@ namespace aStar {
                             }
                         }
                     }
-                    ExploreCell();
                     break;
-                case 'n':
-                    if (!canEditGrid) { ExploreCell(); }
+                case 'f':
+                    if (!canEditGrid) { FindPath(); }
                     break;
                 case 'r':
                     gridIsConstructed = false;
@@ -202,10 +233,6 @@ namespace aStar {
                 default:
                     break;
             }
-        }
-
-        private void AStarPathfinding_Resize(object sender, EventArgs e) {
-            Size = new Size(1020, 1050);
         }
     }
 
@@ -218,6 +245,20 @@ namespace aStar {
         }
 
         public override string ToString() => $"({x}, {y})";
+
+        public bool Equals(Coordinate c) { 
+            return c.x == x && c.y == y;
+        }
+
+        public void Set(Coordinate c) {
+            x = c.x;
+            y = c.y;
+        }
+
+        public void Set(int _x, int _y) {
+            x = _x;
+            y = _y;
+        }
     }
 
     public enum CellType { 
@@ -235,11 +276,16 @@ namespace aStar {
         public int hCost, gCost, fillColourIndex;
         public CellType type = CellType.Empty;
 
-        public Cell(Coordinate inIndex, Coordinate inParentIndex, int inHCost, int inGCost) {
-            this.index = inIndex;
-            this.parentIndex = inParentIndex;
-            this.hCost = inHCost;
-            this.gCost = inGCost;
+
+        public Cell(Coordinate _index, int _hCost, int _gCost) {
+            this.index = _index;
+            this.parentIndex.Set(0, 0);
+            this.hCost = _hCost;
+            this.gCost = _gCost;
+        }
+
+        public int FCost() {
+            return hCost + gCost;
         }
     }
 
